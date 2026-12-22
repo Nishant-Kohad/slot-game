@@ -1,5 +1,7 @@
 # Slot Machine Game
 
+**Play online:** [https://nishant-kohad.github.io/slot-game/](https://nishant-kohad.github.io/slot-game/)
+
 A basic 3-reel slot machine built in Unity 6 (6000.1.15f1) and exported to WebGL.
 
 ## Game Overview
