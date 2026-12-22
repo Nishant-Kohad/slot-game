@@ -89,8 +89,8 @@ public class ReelController : MonoBehaviour
         }
     }
 
-    // Returns the picture closest to the middle of the window (y = 0), which is what the player sees
-    public string GetVisibleSymbolName()
+    // Returns the picture of the symbol closest to the middle of the window
+    public Sprite GetVisibleSprite()
     {
         RectTransform closest = symbols[0];
         float closestDistance = float.MaxValue;
@@ -105,6 +105,6 @@ public class ReelController : MonoBehaviour
             }
         }
 
-        return closest.GetComponent<Image>().sprite.name;
+        return closest.GetComponent<Image>().sprite;
     }
 }

@@ -2,19 +2,35 @@ using System.Collections;
 using UnityEngine;
 using TMPro;
 
+// One row of the payout table: which picture, and how much it pays
+[System.Serializable]
+public class SymbolPayout
+{
+    public Sprite sprite;
+    public int multiplier;
+}
+
 public class SlotMachine : MonoBehaviour
 {
     // The three reels, in order: Reel1, Reel2, Reel3
     [SerializeField] private ReelController[] reels;
 
-    // The text on screen that shows the result
+    // Text that shows the result of each spin
     [SerializeField] private TMP_Text resultText;
 
-    // How often each symbol comes up, in the same order as the Symbols list on each reel:
-    // 0 = 7, 1 = cherries, 2 = bell, 3 = BAR.
-    // All 1s means every symbol is equally likely (1 in 16 chance of a win).
-    // Higher numbers make that symbol more common.
-    [SerializeField] private int[] symbolWeights = { 1, 1, 1, 1 };
+    // Text that shows the player's credits
+    [SerializeField] private TMP_Text balanceText;
+
+    // How often each symbol comes up, by position in the Symbols list.
+    // Order: 0 = 7, 1 = cherries, 2 = bell, 3 = BAR.
+    [SerializeField] private int[] symbolWeights = { 1, 2, 2, 2 };
+
+    // Which picture pays how much. Each entry needs its sprite and multiplier.
+    [SerializeField] private SymbolPayout[] payoutTable;
+
+    // Credits the player starts with, and the amount bet on each spin
+    [SerializeField] private int startingCredits = 100;
+    [SerializeField] private int betPerSpin = 10;
 
     // How long all reels spin before the first one stops
     [SerializeField] private float timeBeforeFirstStop = 1f;
@@ -22,12 +38,32 @@ public class SlotMachine : MonoBehaviour
     // Time between one reel stopping and the next one starting to stop
     [SerializeField] private float delayBetweenStops = 0.5f;
 
+    private int credits;
     private bool isBusy = false;
+
+    private void Start()
+    {
+        credits = startingCredits;
+        resultText.text = "Press Spin to play";
+        UpdateBalance();
+    }
 
     // Called by the Spin button
     public void Spin()
     {
         if (isBusy) return;
+
+        // Stop the player spinning when they have no credits left for the bet
+        if (credits < betPerSpin)
+        {
+            resultText.text = "Not enough credits";
+            return;
+        }
+
+        // Take the bet before the spin starts
+        credits -= betPerSpin;
+        UpdateBalance();
+
         StartCoroutine(SpinRoutine());
     }
 
@@ -59,18 +95,18 @@ public class SlotMachine : MonoBehaviour
             yield return null;
         }
 
-        // Read what is actually on screen, so the result matches what the player sees
-        string[] visibleNames = new string[reels.Length];
+        // Read the picture that is actually on screen for each reel
+        Sprite[] visiblePictures = new Sprite[reels.Length];
         for (int i = 0; i < reels.Length; i++)
         {
-            visibleNames[i] = reels[i].GetVisibleSymbolName();
+            visiblePictures[i] = reels[i].GetVisibleSprite();
         }
 
-        CheckWin(visibleNames);
+        CheckWin(visiblePictures);
         isBusy = false;
     }
 
-    // Picks a symbol index at random, where a symbol with weight 4 is four times as likely as one with weight 1
+    // Picks a symbol index at random. A symbol with weight 2 is twice as likely as one with weight 1.
     private int PickWeightedIndex()
     {
         int totalWeight = 0;
@@ -79,7 +115,6 @@ public class SlotMachine : MonoBehaviour
             totalWeight += weight;
         }
 
-        // Pick a random number from 0 up to the total, then find which symbol it lands on
         int roll = Random.Range(0, totalWeight);
 
         for (int i = 0; i < symbolWeights.Length; i++)
@@ -103,20 +138,44 @@ public class SlotMachine : MonoBehaviour
         return false;
     }
 
-    // A win is when every reel shows the same picture
-    private void CheckWin(string[] names)
+    // A win is when every reel shows the same picture. The payout is bet x multiplier.
+    private void CheckWin(Sprite[] pictures)
     {
-        for (int i = 1; i < names.Length; i++)
+        for (int i = 1; i < pictures.Length; i++)
         {
-            if (names[i] != names[0])
+            if (pictures[i] != pictures[0])
             {
                 resultText.text = "No win, try again";
-                Debug.Log("No win: " + string.Join(", ", names));
+                UpdateBalance();
                 return;
             }
         }
 
-        resultText.text = "WIN!";
-        Debug.Log("WIN! All reels show " + names[0]);
+        int multiplier = GetMultiplier(pictures[0]);
+        int payout = multiplier * betPerSpin;
+        credits += payout;
+        resultText.text = "WIN! +" + payout;
+        UpdateBalance();
+    }
+
+    // Looks up how much a picture pays. Returns 0 if the picture is not in the payout table.
+    private int GetMultiplier(Sprite picture)
+    {
+        foreach (SymbolPayout entry in payoutTable)
+        {
+            if (entry.sprite == picture)
+            {
+                return entry.multiplier;
+            }
+        }
+
+        Debug.LogWarning("Picture missing from payout table: " + picture.name);
+        return 0;
+    }
+
+    // Refreshes the on-screen credit count
+    private void UpdateBalance()
+    {
+        balanceText.text = "Credits: " + credits;
     }
 }
