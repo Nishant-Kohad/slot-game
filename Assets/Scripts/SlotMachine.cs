@@ -1,10 +1,20 @@
 using System.Collections;
 using UnityEngine;
+using TMPro;
 
 public class SlotMachine : MonoBehaviour
 {
     // The three reels, in order: Reel1, Reel2, Reel3
     [SerializeField] private ReelController[] reels;
+
+    // The text on screen that shows the result
+    [SerializeField] private TMP_Text resultText;
+
+    // How often each symbol comes up, in the same order as the Symbols list on each reel:
+    // 0 = 7, 1 = cherries, 2 = bell, 3 = BAR.
+    // All 1s means every symbol is equally likely (1 in 16 chance of a win).
+    // Higher numbers make that symbol more common.
+    [SerializeField] private int[] symbolWeights = { 1, 1, 1, 1 };
 
     // How long all reels spin before the first one stops
     [SerializeField] private float timeBeforeFirstStop = 1f;
@@ -24,12 +34,13 @@ public class SlotMachine : MonoBehaviour
     private IEnumerator SpinRoutine()
     {
         isBusy = true;
+        resultText.text = "Spinning...";
 
-        // Decide every reel's result first, using RNG
+        // Decide every reel's result first, using weighted RNG
         int[] indices = new int[reels.Length];
         for (int i = 0; i < reels.Length; i++)
         {
-            indices[i] = Random.Range(0, reels[i].SymbolCount);
+            indices[i] = PickWeightedIndex();
             reels[i].StartSpin();
         }
 
@@ -59,6 +70,30 @@ public class SlotMachine : MonoBehaviour
         isBusy = false;
     }
 
+    // Picks a symbol index at random, where a symbol with weight 4 is four times as likely as one with weight 1
+    private int PickWeightedIndex()
+    {
+        int totalWeight = 0;
+        foreach (int weight in symbolWeights)
+        {
+            totalWeight += weight;
+        }
+
+        // Pick a random number from 0 up to the total, then find which symbol it lands on
+        int roll = Random.Range(0, totalWeight);
+
+        for (int i = 0; i < symbolWeights.Length; i++)
+        {
+            roll -= symbolWeights[i];
+            if (roll < 0)
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
     private bool AnyReelSpinning()
     {
         foreach (ReelController reel in reels)
@@ -75,10 +110,13 @@ public class SlotMachine : MonoBehaviour
         {
             if (names[i] != names[0])
             {
+                resultText.text = "No win, try again";
                 Debug.Log("No win: " + string.Join(", ", names));
                 return;
             }
         }
+
+        resultText.text = "WIN!";
         Debug.Log("WIN! All reels show " + names[0]);
     }
 }
